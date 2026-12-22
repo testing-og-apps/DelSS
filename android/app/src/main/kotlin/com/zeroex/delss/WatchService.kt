@@ -25,42 +25,53 @@ class WatchService : Service() {
       NotificationChannel("w", "Watcher", NotificationManager.IMPORTANCE_MIN))
     startForeground(1, Notification.Builder(this, "w").setSmallIcon(R.drawable.ic_stat)
       .setContentTitle("DelSS is watching screenshots").build())
+    try { contentResolver.query(uri, arrayOf("_id"), null, null, "_id DESC")?.use { if (it.moveToFirst()) last = it.getLong(0) } }
+    catch (e: Exception) { android.util.Log.e("DelSS", "start", e) }
     contentResolver.registerContentObserver(uri, true, observer)
   }
   override fun onStartCommand(i: Intent?, f: Int, id: Int) = START_STICKY
   override fun onDestroy() { contentResolver.unregisterContentObserver(observer); close(); super.onDestroy() }
 
+  private val queue = ArrayDeque<String>()
   private fun check() {
     try {
-      contentResolver.query(uri, arrayOf("_id", "_data", "date_added"), null, null, "date_added DESC, _id DESC")?.use {
-        if (!it.moveToFirst()) return
-        val id = it.getLong(0); val path = it.getString(1) ?: return
-        val fresh = System.currentTimeMillis() / 1000 - it.getLong(2) < 15
-        if (id != last && fresh && path.contains("screenshot", true)) { last = id; show(path) }
+      contentResolver.query(uri, arrayOf("_id", "_data"), "_id > ?", arrayOf("$last"), "_id ASC")?.use {
+        while (it.moveToNext()) {
+          last = it.getLong(0); val path = it.getString(1) ?: continue
+          if (Store.matches(this, path)) queue.add(path)
+        }
       }
+      if (box == null) next()
     } catch (e: Exception) { android.util.Log.e("DelSS", "query", e) }
   }
+  private fun next() { close(); queue.firstOrNull()?.let { show(it) } }
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
   private fun bg(color: String) = GradientDrawable().apply { setColor(Color.parseColor(color)); cornerRadius = dp(18).toFloat() }
   private fun close() { box?.let { getSystemService(WindowManager::class.java).removeView(it) }; box = null }
 
   private fun show(path: String) {
     if (!Settings.canDrawOverlays(this)) return
-    close()
-    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg("#1C2A4D"); setPadding(dp(16), dp(16), dp(16), dp(16)) }
-    root.addView(TextView(this).apply { text = "DelSS · কখন ডিলেট করব?"; textSize = 18f; setTextColor(Color.WHITE) })
-    root.addView(ImageView(this).apply { setImageBitmap(BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })) },
-      LinearLayout.LayoutParams(-1, dp(180)).apply { setMargins(0, dp(10), 0, dp(10)) })
-    fun button(label: String, color: String, act: () -> Unit) = root.addView(TextView(this).apply {
-      text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = bg(color)
-      setOnClickListener { act(); close() }
-    }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
+    fun done() { queue.removeFirstOrNull(); next() }
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg("#1C2A4D"); setPadding(dp(16), dp(14), dp(16), dp(16)) }
+    fun label(t: String, size: Float) = TextView(this).apply { text = t; textSize = size; setTextColor(Color.WHITE) }
+    root.addView(label("DelSS", 20f))
+    root.addView(label("Delete this screenshot after" + if (queue.size > 1) "  (${queue.size} waiting)" else "", 13f))
+    val row = LinearLayout(this)
+    row.addView(ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER
+      setImageBitmap(BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })) },
+      LinearLayout.LayoutParams(dp(80), dp(120)))
+    val grid = GridLayout(this).apply { columnCount = 2 }
+    val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(380))
+    fun button(t: String, color: String, act: () -> Unit) = grid.addView(label(t, 14f).apply {
+      gravity = Gravity.CENTER; background = bg(color); setOnClickListener { act(); done() }
+    }, GridLayout.LayoutParams().apply { this.width = (width - dp(144)) / 2; height = dp(48); setMargins(dp(4), dp(6), dp(4), dp(6)) })
     for (i in 0..2) { val m = Store.time(this, i); button(Store.label(m), "#31426F") { Store.schedule(this, path, m) } }
-    button("Keep", "#F23847") {}
-    val lp = WindowManager.LayoutParams(resources.displayMetrics.widthPixels - dp(24), -2,
-      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
-    lp.gravity = Gravity.BOTTOM; lp.y = dp(24)
+    button("Keep", "#F23847") { Store.keep(this, path) }
+    row.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8); gravity = Gravity.CENTER_VERTICAL })
+    root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+    val lp = WindowManager.LayoutParams(width, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_DIM_BEHIND, PixelFormat.TRANSLUCENT)
+    lp.gravity = Gravity.CENTER; lp.dimAmount = 0.5f
     getSystemService(WindowManager::class.java).addView(root, lp); box = root
-    h.postDelayed({ if (box === root) close() }, 20000)
   }
 }

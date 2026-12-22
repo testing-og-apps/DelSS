@@ -11,19 +11,28 @@ object Store {
   fun pending(c: Context): Set<String> = p(c).getStringSet("q", emptySet())!!.toSet()
   private fun save(c: Context, q: Set<String>) = p(c).edit().putStringSet("q", q).apply()
 
+  private fun intent(c: Context, path: String) = PendingIntent.getBroadcast(c, path.hashCode(),
+    Intent(c, DeleteReceiver::class.java).putExtra("path", path),
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  private fun without(c: Context, path: String) = pending(c).filterNot { it.substringAfter("|") == path }.toSet()
+  fun keep(c: Context, path: String) {
+    c.getSystemService(AlarmManager::class.java).cancel(intent(c, path)); save(c, without(c, path))
+  }
   fun alarm(c: Context, path: String, at: Long) {
-    val pi = PendingIntent.getBroadcast(c, path.hashCode(),
-      Intent(c, DeleteReceiver::class.java).putExtra("path", path),
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val pi = intent(c, path)
     val am = c.getSystemService(AlarmManager::class.java)
     try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
     catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
   }
   fun schedule(c: Context, path: String, minutes: Int) {
     val at = System.currentTimeMillis() + minutes * 60000L
-    save(c, pending(c) + "$at|$path"); alarm(c, path, at)
+    save(c, without(c, path) + "$at|$path"); alarm(c, path, at)
   }
   fun restore(c: Context) = pending(c).forEach { val (at, path) = it.split("|", limit = 2); alarm(c, path, at.toLong()) }
+  fun matches(c: Context, path: String): Boolean {
+    val dir = p(c).getString("folder", "")!!
+    return if (dir.isEmpty()) path.contains("screenshot", true) else File(path).parent == dir
+  }
   fun delete(c: Context, path: String) {
     val f = File(path); val size = f.length()
     if (f.exists()) {
@@ -31,7 +40,7 @@ object Store {
       p(c).edit().putInt("n", p(c).getInt("n", 0) + 1).putLong("b", p(c).getLong("b", 0) + size).apply()
       MediaScannerConnection.scanFile(c, arrayOf(path), null, null)
     }
-    save(c, pending(c).filterNot { it.substringAfter("|") == path }.toSet())
+    save(c, without(c, path))
   }
 }
 class DeleteReceiver : BroadcastReceiver() {

@@ -16,6 +16,14 @@ class MainActivity : FlutterActivity() {
     super.configureFlutterEngine(engine)
     MethodChannel(engine.dartExecutor.binaryMessenger, "delss").setMethodCallHandler { call, result ->
       val s = Store.p(this)
+      fun folders(): List<String> {
+        val out = linkedSetOf<String>()
+        contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf("_data"), null, null, "date_added DESC")?.use {
+          while (it.moveToNext()) it.getString(0)?.let { p -> java.io.File(p).parent?.let { d -> out.add(d) } }
+        }
+        return out.toList()
+      }
+      if (call.method == "folders") { result.success(mapOf("folders" to folders())); return@setMethodCallHandler }
       when (call.method) {
         "files" -> if (Build.VERSION.SDK_INT >= 30) open(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
           else requestPermissions(arrayOf("android.permission.WRITE_EXTERNAL_STORAGE"), 1)
@@ -23,6 +31,10 @@ class MainActivity : FlutterActivity() {
         "notify" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
         "battery" -> open(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
         "time" -> s.edit().putInt("t${call.argument<Int>("i")}", call.argument<Int>("m")!!).apply()
+        "folder" -> s.edit().putString("folder", call.argument<String>("path")).apply()
+        "keep" -> Store.keep(this, call.argument<String>("path")!!)
+        "delete" -> Store.delete(this, call.argument<String>("path")!!)
+        "open" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url"))))
         "toggle" -> {
           val on = !s.getBoolean("on", false) && files() && Settings.canDrawOverlays(this)
           s.edit().putBoolean("on", on).apply()
@@ -30,7 +42,11 @@ class MainActivity : FlutterActivity() {
           if (on) startForegroundService(i) else stopService(i)
         }
       }
+      val chosen = s.getString("folder", "")!!
+      val auto = if (chosen.isEmpty() && files()) folders().firstOrNull { it.contains("screenshot", true) } else null
       result.success(mapOf(
+        "folder" to chosen, "auto" to (auto ?: "Screenshots folder"),
+        "list" to Store.pending(this).map { mapOf("at" to it.substringBefore("|").toLong(), "path" to it.substringAfter("|")) }.sortedBy { it["at"] as Long },
         "on" to s.getBoolean("on", false), "times" to (0..2).map { Store.time(this, it) },
         "waiting" to Store.pending(this).size, "deleted" to s.getInt("n", 0), "bytes" to s.getLong("b", 0),
         "files" to files(), "overlay" to Settings.canDrawOverlays(this),
