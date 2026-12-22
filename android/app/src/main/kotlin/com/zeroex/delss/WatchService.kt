@@ -23,7 +23,7 @@ class WatchService : Service() {
     super.onCreate()
     getSystemService(NotificationManager::class.java).createNotificationChannel(
       NotificationChannel("w", "Watcher", NotificationManager.IMPORTANCE_MIN))
-    startForeground(1, Notification.Builder(this, "w").setSmallIcon(R.drawable.ic_delss)
+    startForeground(1, Notification.Builder(this, "w").setSmallIcon(R.drawable.ic_stat)
       .setContentTitle("DelSS is watching screenshots").build())
     contentResolver.registerContentObserver(uri, true, observer)
   }

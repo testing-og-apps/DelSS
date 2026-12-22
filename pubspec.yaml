@@ -1,7 +1,7 @@
 name: delss
 description: Auto delete screenshots
 publish_to: none
-version: 1.0.0+1
+version: 1.0.1+2
 environment:
   sdk: ^3.4.0
 dependencies:
@@ -9,3 +9,5 @@ dependencies:
     sdk: flutter
 flutter:
   uses-material-design: true
+  assets:
+    - assets/logo.png

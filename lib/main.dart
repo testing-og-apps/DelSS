@@ -5,7 +5,7 @@ void main() => runApp(MaterialApp(
     title: 'DelSS',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(colorSchemeSeed: const Color(0xFFF23847), brightness: Brightness.dark),
-    home: const Home()));
+    home: const Splash()));
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -94,4 +94,32 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ]),
     );
   }
+}
+
+class Splash extends StatefulWidget {
+  const Splash({super.key});
+  @override
+  State<Splash> createState() => _SplashState();
+}
+
+class _SplashState extends State<Splash> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Home()));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+          body: SafeArea(
+              child: Column(children: [
+        const Spacer(),
+        Center(child: Image.asset('assets/logo.png', width: 140)),
+        const Text('DelSS', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+        const Text('Screenshots that clean themselves'),
+        const Spacer(),
+        const Padding(padding: EdgeInsets.all(20), child: Text('From Zeroex')),
+      ])));
 }
