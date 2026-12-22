@@ -113,7 +113,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final times = List<int>.from(s['times']);
     Widget card(List<Widget> c) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: c)));
     return Scaffold(
-      appBar: AppBar(title: Row(children: [Image.asset('assets/logo.png', width: 36), const SizedBox(width: 10), const Text('DelSS')]), actions: [
+      appBar: AppBar(title: Row(children: [Image.asset('assets/mark.png', width: 40), const SizedBox(width: 6), const Text('DelSS')]), actions: [
         IconButton(icon: const Icon(Icons.settings), onPressed: () => push(false)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -268,16 +268,18 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
           child: AnimatedBuilder(
               animation: a,
               builder: (_, __) {
-                final gap = 7 * part(.6, .8);
-                Widget half(bool top) => Transform.translate(
-                    offset: top ? Offset(-gap / 2, -gap) : Offset(gap / 2, gap),
-                    child: ClipPath(clipper: Half(top), child: Image.asset('assets/logo.png', width: 150, height: 150)));
                 return Column(children: [
                   const Spacer(),
                   Center(
                       child: Opacity(
                           opacity: part(0, .3),
-                          child: CustomPaint(foregroundPainter: Slash(part(.35, .6), 1 - part(.65, .9)), child: Stack(children: [half(true), half(false)])))),
+                          child: SizedBox(
+                              width: 180,
+                              height: 180,
+                              child: Stack(children: [
+                                Image.asset('assets/phone.png'),
+                                ClipRect(clipper: Reveal(part(.4, .75)), child: Image.asset('assets/swoosh.png')),
+                              ])))),
                   const SizedBox(height: 24),
                   Opacity(
                       opacity: part(.6, .85),
@@ -298,42 +300,14 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
               })));
 }
 
-class Half extends CustomClipper<Path> {
-  Half(this.top);
-  final bool top;
+class Reveal extends CustomClipper<Rect> {
+  Reveal(this.amount);
+  final double amount;
   @override
-  Path getClip(Size z) {
-    final y = top ? 0.0 : z.height;
-    return Path()
-      ..moveTo(0, z.height * .72)
-      ..lineTo(z.width, z.height * .28)
-      ..lineTo(z.width, y)
-      ..lineTo(0, y)
-      ..close();
-  }
+  Rect getClip(Size z) => Rect.fromLTWH(0, 0, z.width * amount, z.height);
 
   @override
-  bool shouldReclip(Half old) => false;
-}
-
-class Slash extends CustomPainter {
-  Slash(this.draw, this.alpha);
-  final double draw, alpha;
-  @override
-  void paint(Canvas canvas, Size z) {
-    if (draw == 0) return;
-    final start = Offset(-20, z.height * .77), end = Offset(z.width + 20, z.height * .23);
-    canvas.drawLine(
-        start,
-        Offset.lerp(start, end, draw)!,
-        Paint()
-          ..color = const Color(0xFFF23847).withOpacity(alpha)
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round);
-  }
-
-  @override
-  bool shouldRepaint(Slash old) => old.draw != draw || old.alpha != alpha;
+  bool shouldReclip(Reveal old) => old.amount != amount;
 }
 
 class Viewer extends StatelessWidget {

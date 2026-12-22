@@ -54,7 +54,11 @@ class WatchService : Service() {
     fun done() { queue.removeFirstOrNull(); next() }
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg("#1C2A4D"); setPadding(dp(16), dp(14), dp(16), dp(16)) }
     fun label(t: String, size: Float) = TextView(this).apply { text = t; textSize = size; setTextColor(Color.WHITE) }
-    root.addView(label("DelSS", 20f))
+    root.addView(LinearLayout(this).apply {
+      gravity = Gravity.CENTER_VERTICAL
+      addView(ImageView(this@WatchService).apply { setImageResource(R.drawable.ic_mark) }, LinearLayout.LayoutParams(dp(36), dp(36)))
+      addView(label("DelSS", 20f))
+    })
     root.addView(label("Delete this screenshot after" + if (queue.size > 1) "  (${queue.size} waiting)" else "", 13f))
     val row = LinearLayout(this)
     row.addView(ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER
