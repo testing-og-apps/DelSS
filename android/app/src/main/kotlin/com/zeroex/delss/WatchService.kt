@@ -22,9 +22,9 @@ class WatchService : Service() {
   override fun onCreate() {
     super.onCreate()
     getSystemService(NotificationManager::class.java).createNotificationChannel(
-      NotificationChannel("w", "Watcher", NotificationManager.IMPORTANCE_MIN))
+      NotificationChannel("w", "Running status", NotificationManager.IMPORTANCE_MIN))
     startForeground(1, Notification.Builder(this, "w").setSmallIcon(R.drawable.ic_stat)
-      .setContentTitle("DelSS is watching screenshots").build())
+      .setContentTitle("DelSS is running").build())
     try { contentResolver.query(uri, arrayOf("_id"), null, null, "_id DESC")?.use { if (it.moveToFirst()) last = it.getLong(0) } }
     catch (e: Exception) { android.util.Log.e("DelSS", "start", e) }
     contentResolver.registerContentObserver(uri, true, observer)
