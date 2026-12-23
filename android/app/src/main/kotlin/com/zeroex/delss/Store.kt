@@ -7,7 +7,8 @@ import java.io.File
 object Store {
   fun p(c: Context) = c.getSharedPreferences("delss", 0)
   fun time(c: Context, i: Int) = p(c).getInt("t$i", intArrayOf(45, 10080, 43200)[i])
-  fun label(m: Int) = when { m % 1440 == 0 -> "${m / 1440} days"; m % 60 == 0 -> "${m / 60} hours"; else -> "$m minutes" }
+  fun text(c: Context, k: String, d: String) = p(c).getString("s_$k", d)!!
+  fun label(c: Context, m: Int) = when { m % 1440 == 0 -> "${m / 1440} " + text(c, "day", "days"); m % 60 == 0 -> "${m / 60} " + text(c, "hour", "hours"); else -> "$m " + text(c, "min", "minutes") }
   fun pending(c: Context): Set<String> = p(c).getStringSet("q", emptySet())!!.toSet()
   private fun save(c: Context, q: Set<String>) = p(c).edit().putStringSet("q", q).apply()
 

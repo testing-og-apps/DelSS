@@ -35,6 +35,12 @@ class MainActivity : FlutterActivity() {
         "keep" -> Store.keep(this, call.argument<String>("path")!!)
         "delete" -> Store.delete(this, call.argument<String>("path")!!)
         "open" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url"))))
+        "lang" -> {
+          val e = s.edit().putString("lang", call.argument<String>("code"))
+          call.argument<Map<String, String>>("text")!!.forEach { (k, v) -> e.putString("s_$k", v) }
+          e.apply()
+          if (s.getBoolean("on", false)) startForegroundService(Intent(this, WatchService::class.java))
+        }
         "toggle" -> {
           val on = !s.getBoolean("on", false) && files() && Settings.canDrawOverlays(this)
           s.edit().putBoolean("on", on).apply()
@@ -45,7 +51,7 @@ class MainActivity : FlutterActivity() {
       val chosen = s.getString("folder", "")!!
       val auto = if (chosen.isEmpty() && files()) folders().firstOrNull { it.contains("screenshot", true) } else null
       result.success(mapOf(
-        "folder" to chosen, "auto" to (auto ?: "Screenshots folder"),
+        "folder" to chosen, "lang" to s.getString("lang", ""), "auto" to (auto ?: "Screenshots folder"),
         "list" to Store.pending(this).map { mapOf("at" to it.substringBefore("|").toLong(), "path" to it.substringAfter("|")) }.sortedBy { it["at"] as Long },
         "on" to s.getBoolean("on", false), "times" to (0..2).map { Store.time(this, it) },
         "waiting" to Store.pending(this).size, "deleted" to s.getInt("n", 0), "bytes" to s.getLong("b", 0),

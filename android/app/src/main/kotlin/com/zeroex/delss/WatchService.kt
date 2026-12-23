@@ -23,13 +23,14 @@ class WatchService : Service() {
     super.onCreate()
     getSystemService(NotificationManager::class.java).createNotificationChannel(
       NotificationChannel("w", "Running status", NotificationManager.IMPORTANCE_MIN))
-    startForeground(1, Notification.Builder(this, "w").setSmallIcon(R.drawable.ic_stat)
-      .setContentTitle("DelSS is running").build())
+    running()
     try { contentResolver.query(uri, arrayOf("_id"), null, null, "_id DESC")?.use { if (it.moveToFirst()) last = it.getLong(0) } }
     catch (e: Exception) { android.util.Log.e("DelSS", "start", e) }
     contentResolver.registerContentObserver(uri, true, observer)
   }
-  override fun onStartCommand(i: Intent?, f: Int, id: Int) = START_STICKY
+  private fun running() = startForeground(1, Notification.Builder(this, "w").setSmallIcon(R.drawable.ic_stat)
+    .setContentTitle(Store.text(this, "run", "DelSS is running")).build())
+  override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { running(); return START_STICKY }
   override fun onDestroy() { contentResolver.unregisterContentObserver(observer); close(); super.onDestroy() }
 
   private val queue = ArrayDeque<String>()
@@ -56,10 +57,10 @@ class WatchService : Service() {
     fun label(t: String, size: Float) = TextView(this).apply { text = t; textSize = size; setTextColor(Color.WHITE) }
     root.addView(LinearLayout(this).apply {
       gravity = Gravity.CENTER_VERTICAL
-      addView(ImageView(this@WatchService).apply { setImageResource(R.drawable.ic_mark) }, LinearLayout.LayoutParams(dp(36), dp(36)))
-      addView(label("DelSS", 20f))
+      addView(ImageView(this@WatchService).apply { setImageResource(R.drawable.ic_mark) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(6) })
+      addView(label("DelSS", 19f))
     })
-    root.addView(label("Delete this screenshot after" + if (queue.size > 1) "  (${queue.size} waiting)" else "", 13f))
+    root.addView(label(Store.text(this, "title", "Delete this screenshot after") + if (queue.size > 1) "  (${queue.size})" else "", 13f))
     val row = LinearLayout(this)
     row.addView(ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER
       setImageBitmap(BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })) },
@@ -68,14 +69,21 @@ class WatchService : Service() {
     val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(380))
     fun button(t: String, color: String, act: () -> Unit) = grid.addView(label(t, 14f).apply {
       gravity = Gravity.CENTER; background = bg(color); setOnClickListener { act(); done() }
+      setOnTouchListener { v, e ->
+        val z = if (e.action == MotionEvent.ACTION_DOWN) 0.93f else 1f
+        if (e.action != MotionEvent.ACTION_MOVE) v.animate().scaleX(z).scaleY(z).setDuration(90).start()
+        false
+      }
     }, GridLayout.LayoutParams().apply { this.width = (width - dp(144)) / 2; height = dp(48); setMargins(dp(4), dp(6), dp(4), dp(6)) })
-    for (i in 0..2) { val m = Store.time(this, i); button(Store.label(m), "#31426F") { Store.schedule(this, path, m) } }
-    button("Keep", "#F23847") { Store.keep(this, path) }
+    for (i in 0..2) { val m = Store.time(this, i); button(Store.label(this, m), "#31426F") { Store.schedule(this, path, m) } }
+    button(Store.text(this, "keep", "Keep"), "#F23847") { Store.keep(this, path) }
     row.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8); gravity = Gravity.CENTER_VERTICAL })
     root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     val lp = WindowManager.LayoutParams(width, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_DIM_BEHIND, PixelFormat.TRANSLUCENT)
     lp.gravity = Gravity.CENTER; lp.dimAmount = 0.5f
     getSystemService(WindowManager::class.java).addView(root, lp); box = root
+    root.alpha = 0f; root.scaleX = 0.85f; root.scaleY = 0.85f
+    root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
   }
 }
