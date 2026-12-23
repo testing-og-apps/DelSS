@@ -26,6 +26,9 @@ jobs:
           cat >> android/app/build.gradle.kts <<'EOF'
 
           android {
+              defaultConfig {
+                  minSdk = 26
+              }
               signingConfigs {
                   create("upload") {
                       storeFile = file("upload.jks")

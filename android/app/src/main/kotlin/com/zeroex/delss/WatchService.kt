@@ -57,7 +57,7 @@ class WatchService : Service() {
     fun label(t: String, size: Float) = TextView(this).apply { text = t; textSize = size; setTextColor(Color.WHITE) }
     root.addView(LinearLayout(this).apply {
       gravity = Gravity.CENTER_VERTICAL
-      addView(ImageView(this@WatchService).apply { setImageResource(R.drawable.ic_mark) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8) })
+      addView(ImageView(this@WatchService).apply { setImageResource(R.drawable.ic_mark) }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(8) })
       addView(LinearLayout(this@WatchService).apply {
         orientation = LinearLayout.VERTICAL
         addView(label("DelSS", 19f).apply { typeface = Typeface.DEFAULT_BOLD })
@@ -67,7 +67,7 @@ class WatchService : Service() {
     val row = LinearLayout(this)
     row.addView(ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER
       setImageBitmap(BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })) },
-      LinearLayout.LayoutParams(dp(72), dp(108)))
+      LinearLayout.LayoutParams(0, dp(108), 1f))
     val grid = GridLayout(this).apply { columnCount = 2 }
     val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(380))
     fun button(t: String, color: String, act: () -> Unit) = grid.addView(label(t, 14f).apply {
@@ -75,8 +75,7 @@ class WatchService : Service() {
     }, GridLayout.LayoutParams().apply { this.width = (width - dp(160)) / 2; height = dp(42); setMargins(dp(4), dp(6), dp(4), dp(6)) })
     for (i in 0..2) { val m = Store.time(this, i); button(Store.label(this, m), "#22304F") { Store.schedule(this, path, m) } }
     button(Store.text(this, "keep", "Keep"), "#3E63C4") { Store.keep(this, path) }
-    row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-    row.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8); gravity = Gravity.CENTER_VERTICAL })
+    row.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_VERTICAL })
     root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
     val lp = WindowManager.LayoutParams(width, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_DIM_BEHIND, PixelFormat.TRANSLUCENT)

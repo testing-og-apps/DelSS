@@ -1,7 +1,7 @@
 name: delss
 description: Auto delete screenshots
 publish_to: none
-version: 1.0.9+3010
+version: 1.0.10+3011
 environment:
   sdk: ^3.4.0
 dependencies:

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 
 const codes = ['en', 'bn', 'hi', 'es', 'fr'];
 const names = ['English', 'বাংলা', 'हिन्दी', 'Español', 'Français'];
-const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.9');
+const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.10');
 const repo = String.fromEnvironment('REPO');
 const words = {
   'd_files': ['Find and delete screenshots', 'স্ক্রিনশট খুঁজে ডিলেট করতে', 'स्क्रीनशॉट खोजने और हटाने के लिए', 'Buscar y borrar capturas', 'Trouver et supprimer les captures'],
