@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
@@ -5,11 +6,23 @@ import 'package:flutter/services.dart';
 
 const codes = ['en', 'bn', 'hi', 'es', 'fr'];
 const names = ['English', 'বাংলা', 'हिन्दी', 'Español', 'Français'];
+const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.6');
+const repo = String.fromEnvironment('REPO');
 const words = {
+  'home': ['Home', 'হোম', 'होम', 'Inicio', 'Accueil'],
+  'shots': ['Screenshots', 'স্ক্রিনশট', 'स्क्रीनशॉट', 'Capturas', 'Captures'],
+  'after': ['Delete screenshots after', 'স্ক্রিনশট ডিলেট হবে', 'स्क्रीनशॉट हटाने का समय', 'Borrar capturas en', 'Supprimer les captures après'],
+  'update': ['App update', 'অ্যাপ আপডেট', 'ऐप अपडेट', 'Actualización', 'Mise à jour'],
+  'latest': ['You’re up to date', 'আপনার অ্যাপ আপ টু ডেট', 'ऐप अप टू डेट है', 'Está al día', 'Application à jour'],
+  'newv': ['New version available', 'নতুন ভার্সন এসেছে', 'नया संस्करण उपलब्ध', 'Nueva versión disponible', 'Nouvelle version disponible'],
+  'checking': ['Checking…', 'চেক করা হচ্ছে…', 'जाँच हो रही है…', 'Comprobando…', 'Vérification…'],
+  'failed': ['Couldn’t check. Tap to retry', 'চেক করা যায়নি। আবার ট্যাপ করুন', 'जाँच नहीं हुई। फिर टैप करें', 'Error. Toca para reintentar', 'Échec. Touchez pour réessayer'],
+  'later': ['Later', 'পরে', 'बाद में', 'Más tarde', 'Plus tard'],
+  'now': ['Update', 'আপডেট করুন', 'अपडेट करें', 'Actualizar', 'Mettre à jour'],
   'slogan': ['Screenshots that clean themselves', 'স্ক্রিনশট নিজেই পরিষ্কার হবে', 'स्क्रीनशॉट खुद साफ़ होंगे', 'Capturas que se limpian solas', 'Des captures qui se nettoient seules'],
   'watch': ['Screenshot watcher', 'স্ক্রিনশট ওয়াচার', 'स्क्रीनशॉट वॉचर', 'Vigilar capturas', 'Surveillance des captures'],
   'needs': ['Needs file access and overlay', 'ফাইল অ্যাক্সেস ও ওভারলে লাগবে', 'फ़ाइल एक्सेस और ओवरले चाहिए', 'Requiere archivos y superposición', 'Accès fichiers et superposition requis'],
-  'times': ['Popup times (tap to change)', 'পপআপের সময় (বদলাতে ট্যাপ করুন)', 'पॉपअप समय (बदलने के लिए टैप करें)', 'Tiempos (toca para cambiar)', 'Durées (touchez pour modifier)'],
+  'times': ['Tap a time to edit it', 'বদলাতে সময়ে ট্যাপ করুন', 'बदलने के लिए समय पर टैप करें', 'Toca un tiempo para editarlo', 'Touchez une durée pour la modifier'],
   'sched': ['Scheduled', 'শিডিউল করা', 'शेड्यूल किए गए', 'Programadas', 'Programmées'],
   'deleted': ['Deleted', 'ডিলেট হয়েছে', 'हटाए गए', 'Borradas', 'Supprimées'],
   'freed': ['MB freed', 'MB খালি হয়েছে', 'MB खाली', 'MB liberados', 'Mo libérés'],
@@ -65,7 +78,9 @@ void main() => runApp(MaterialApp(
     theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1C2A4D), brightness: Brightness.dark)
             .copyWith(primary: const Color(0xFFADC2FF), surface: const Color(0xFF0F172E)),
-        cardTheme: const CardThemeData(color: Color(0xFF1C2A4D))),
+        cardTheme: const CardThemeData(color: Color(0xFF18233F), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(24)))),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0F172E), scrolledUnderElevation: 0),
+        navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xFF18233F))),
     home: const Splash()));
 
 class Appear extends StatelessWidget {
@@ -75,10 +90,10 @@ class Appear extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 350 + 90 * i.clamp(0, 8)),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
       child: child,
-      builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 30 * (1 - v)), child: c)));
+      builder: (_, v, c) => Opacity(opacity: v, child: c));
 }
 
 class Press extends StatefulWidget {
@@ -100,7 +115,7 @@ class _PressState extends State<Press> {
         HapticFeedback.lightImpact();
         widget.onTap();
       },
-      child: AnimatedScale(scale: down ? .93 : 1, duration: const Duration(milliseconds: 110), child: widget.child));
+      child: AnimatedScale(scale: down ? .97 : 1, duration: const Duration(milliseconds: 110), child: widget.child));
 }
 
 abstract class Live<T extends StatefulWidget> extends State<T> with WidgetsBindingObserver {
@@ -134,9 +149,32 @@ abstract class Live<T extends StatefulWidget> extends State<T> with WidgetsBindi
 }
 
 const permKeys = ['files', 'overlay', 'notify', 'battery'];
+bool asked = false;
+
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  int tab = 0;
+  void go(int i) => setState(() => tab = i);
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: KeyedSubtree(key: ValueKey(tab), child: tab == 0 ? Home(go) : Page(tab == 1, go))),
+      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: go, destinations: [
+        NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t('home')),
+        NavigationDestination(icon: const Icon(Icons.photo_library_outlined), selectedIcon: const Icon(Icons.photo_library), label: t('shots')),
+        NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: t('settings')),
+      ]));
+}
 
 class Home extends StatefulWidget {
-  const Home({super.key});
+  const Home(this.go, {super.key});
+  final void Function(int) go;
   @override
   State<Home> createState() => _HomeState();
 }
@@ -151,7 +189,8 @@ class _HomeState extends Live<Home> {
   Future<void> start() async {
     await call('state');
     await sendLang();
-    if (!mounted || permKeys.every((k) => s[k] == true)) return;
+    if (!mounted || asked || permKeys.every((k) => s[k] == true)) return;
+    asked = true;
     await showDialog(
         context: context,
         barrierDismissible: false,
@@ -199,24 +238,37 @@ class _HomeState extends Live<Home> {
     if (m != null) call('time', {'i': i, 'm': m});
   }
 
-  Future<void> push(bool list) async {
-    await Navigator.push(context, fade(Page(list)));
-    call('state');
+  Widget tile(int i, int m) {
+    final parts = label(m).split(' ');
+    return Expanded(
+        child: Press(
+            Container(
+                height: 118,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(color: const Color(0xFF253458), borderRadius: BorderRadius.circular(20)),
+                child: Stack(children: [
+                  const Positioned(top: 10, right: 10, child: Icon(Icons.edit, size: 16, color: Color(0xFFADC2FF))),
+                  Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(parts[0], style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w600)),
+                    Text(parts.sublist(1).join(' '), style: const TextStyle(color: Colors.white70)),
+                  ])),
+                ])),
+            () => edit(i)));
   }
 
-  Widget stat(num value, String name, IconData icon, VoidCallback? tap) => Expanded(
+  Widget stat(String value, String name, String? extra, IconData icon, VoidCallback? tap) => Expanded(
       child: Press(
           Card(
+              margin: const EdgeInsets.all(4),
               child: Padding(
                   padding: const EdgeInsets.all(18),
-                  child: Column(children: [
-                    Icon(icon),
-                    TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: value.toDouble()),
-                        duration: const Duration(milliseconds: 900),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, __) => Text('${v.round()}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold))),
-                    Text(name, textAlign: TextAlign.center),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [Icon(icon, color: const Color(0xFFADC2FF)), const Spacer(), if (tap != null) const Icon(Icons.chevron_right)]),
+                    const Spacer(),
+                    FittedBox(child: Text(value, style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w600))),
+                    Text(name),
+                    Text(extra ?? '', style: const TextStyle(fontSize: 12, color: Colors.white60)),
                   ]))),
           tap ?? () {}));
 
@@ -226,58 +278,41 @@ class _HomeState extends Live<Home> {
     final times = List<int>.from(s['times']);
     final on = s['on'] == true;
     return Scaffold(
-      appBar: AppBar(title: Row(children: [Image.asset('assets/mark.png', width: 28), const SizedBox(width: 6), const Text('DelSS')]), actions: [
-        IconButton(icon: const Icon(Icons.settings), onPressed: () => push(false)),
-      ]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Appear(
-            0,
-            AnimatedContainer(
-                duration: const Duration(milliseconds: 500),
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [BoxShadow(color: const Color(0xFFADC2FF).withOpacity(on ? .35 : 0), blurRadius: on ? 18 : 0)]),
-                child: Card(
-                    margin: EdgeInsets.zero,
-                    child: SwitchListTile(
-                        contentPadding: const EdgeInsets.all(16),
-                        secondary: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 350),
-                            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: RotationTransition(turns: a, child: c)),
-                            child: Icon(on ? Icons.visibility : Icons.visibility_off, key: ValueKey(on))),
-                        title: Text(t('watch')),
-                        subtitle: on ? Text(t('run')) : Text(t('needs')),
-                        value: on,
-                        onChanged: (_) {
-                          HapticFeedback.mediumImpact();
-                          call('toggle');
-                        })))),
-        const SizedBox(height: 12),
-        Appear(
-            1,
-            Card(
-                child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(children: [
-                      Text(t('times')),
-                      const SizedBox(height: 14),
-                      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                        for (var i = 0; i < 3; i++)
-                          Press(
-                              AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 300),
-                                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                                  child: Chip(key: ValueKey(times[i]), padding: const EdgeInsets.all(10), shape: const StadiumBorder(), label: Text(label(times[i])))),
-                              () => edit(i)),
-                      ]),
-                    ])))),
-        Appear(
-            2,
-            Row(children: [
-              stat(s['waiting'], t('sched'), Icons.schedule, () => push(true)),
-              stat(s['deleted'], t('deleted'), Icons.cleaning_services, null),
-            ])),
-        Appear(3, Padding(padding: const EdgeInsets.all(12), child: Text('${(s['bytes'] / 1048576).toStringAsFixed(1)} ${t('freed')}', textAlign: TextAlign.center))),
+      appBar: AppBar(title: Row(children: [Image.asset('assets/mark.png', width: 28), const SizedBox(width: 6), const Text('DelSS')])),
+      body: CustomScrollView(slivers: [
+        SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Card(
+                      child: SwitchListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          secondary: Icon(on ? Icons.visibility : Icons.visibility_off, color: on ? const Color(0xFF5CE08A) : Colors.white54),
+                          title: Text(t('watch')),
+                          subtitle: Text(on ? t('run') : t('needs')),
+                          value: on,
+                          onChanged: (_) {
+                            HapticFeedback.selectionClick();
+                            call('toggle');
+                          })),
+                  Card(
+                      child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(t('after'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                            Text(t('times'), style: const TextStyle(color: Colors.white60)),
+                            const SizedBox(height: 14),
+                            Row(children: [for (var i = 0; i < 3; i++) tile(i, times[i])]),
+                          ]))),
+                  Expanded(
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 180),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            stat('${s['waiting']}', t('sched'), null, Icons.hourglass_bottom, () => widget.go(1)),
+                            stat('${s['deleted']}', t('deleted'), '${(s['bytes'] / 1048576).toStringAsFixed(1)} ${t('freed')}', Icons.cleaning_services, null),
+                          ]))),
+                ]))),
       ]),
     );
   }
@@ -291,8 +326,9 @@ Widget permTile(String k, Map v, Function(String) call) => ListTile(
         child: v[k] == true ? const Icon(Icons.check_circle, color: Colors.green) : TextButton(onPressed: () => call(k), child: Text(t('allow')))));
 
 class Page extends StatefulWidget {
-  const Page(this.list, {super.key});
+  const Page(this.list, this.go, {super.key});
   final bool list;
+  final void Function(int) go;
   @override
   State<Page> createState() => _PageState();
 }
@@ -302,6 +338,52 @@ class _PageState extends Live<Page> {
   void initState() {
     super.initState();
     call('state');
+    if (!widget.list) check();
+  }
+
+  String status = 'checking';
+  Map? release;
+  Future<void> check() async {
+    setState(() => status = 'checking');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    var next = 'failed';
+    try {
+      final req = await client.getUrl(Uri.parse('https://api.github.com/repos/$repo/releases/latest'));
+      req.headers.set('User-Agent', 'DelSS');
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        release = jsonDecode(await res.transform(utf8.decoder).join());
+        List<int> nums(String v) => [for (final x in RegExp(r'\d+').allMatches(v)) int.parse(x[0]!)];
+        final a = nums(release!['tag_name']), b = nums(version);
+        next = 'latest';
+        for (var i = 0; i < a.length && i < b.length; i++) {
+          if (a[i] != b[i]) {
+            if (a[i] > b[i]) next = 'newv';
+            break;
+          }
+        }
+      }
+    } catch (_) {
+    } finally {
+      client.close();
+    }
+    if (mounted) setState(() => status = next);
+  }
+
+  Future<void> update() async {
+    if (status != 'newv') return check();
+    final assets = release!['assets'] as List;
+    final url = assets.isEmpty ? release!['html_url'] : assets.first['browser_download_url'];
+    final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+                title: Text('DelSS ${release!['tag_name']}'),
+                content: SingleChildScrollView(child: Text(release!['body'] ?? '')),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c), child: Text(t('later'))),
+                  FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t('now'))),
+                ]));
+    if (yes == true) call('open', {'url': url});
   }
 
   String left(int at) {
@@ -329,25 +411,35 @@ class _PageState extends Live<Page> {
     setState(() => choice = code);
     await sendLang();
     call('state');
+    widget.go(2);
   }
 
-  List<Widget> scheduled() => [
-        if ((s['list'] as List).isEmpty)
-          Appear(1, Padding(padding: const EdgeInsets.only(top: 120), child: Column(children: [const Icon(Icons.inbox, size: 64), const SizedBox(height: 8), Text(t('empty'))]))),
-        for (final (i, e) in (s['list'] as List).indexed)
-          Appear(
-              i,
+  Widget scheduled() {
+    final list = s['list'] as List;
+    if (list.isEmpty) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.photo_library_outlined, size: 64, color: Colors.white38), const SizedBox(height: 8), Text(t('empty'))]));
+    return GridView.builder(
+        padding: const EdgeInsets.all(12),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .62, crossAxisSpacing: 8, mainAxisSpacing: 8),
+        itemCount: list.length,
+        itemBuilder: (_, i) {
+          final e = list[i];
+          return Card(
               key: ValueKey(e['path']),
-              Card(
-                  child: ListTile(
-                      onTap: () => Navigator.push(context, fade(Viewer(e['path']))),
-                      leading: Hero(tag: e['path'], child: Image.file(File(e['path']), width: 44, fit: BoxFit.cover, cacheWidth: 120, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))),
-                      title: Text(left(e['at'])),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        TextButton(onPressed: () => call('keep', {'path': e['path']}), child: Text(t('keep'))),
-                        IconButton(icon: const Icon(Icons.delete), onPressed: () => call('delete', {'path': e['path']})),
-                      ])))),
-      ];
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                    child: GestureDetector(
+                        onTap: () => Navigator.push(context, fade(Viewer(e['path']))),
+                        child: Hero(tag: e['path'], child: Image.file(File(e['path']), fit: BoxFit.cover, cacheWidth: 360, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))))),
+                Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 0), child: Text(left(e['at']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  TextButton(onPressed: () => call('keep', {'path': e['path']}), child: Text(t('keep'))),
+                  IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => call('delete', {'path': e['path']})),
+                ]),
+              ]));
+        });
+  }
 
   Widget link(IconData icon, String name, String url) => ListTile(leading: Icon(icon), title: Text(t(name)), trailing: const Icon(Icons.open_in_new, size: 20), onTap: () => call('open', {'url': url}));
 
@@ -359,7 +451,13 @@ class _PageState extends Live<Page> {
               ListTile(leading: const Icon(Icons.folder), title: Text(t('folder')), subtitle: Text(s['folder'] == '' ? '${t('auto')}: ${(s['auto'] as String).replaceFirst('/storage/emulated/0/', '')}' : s['folder']), onTap: pickFolder),
               ListTile(leading: const Icon(Icons.translate), title: Text(t('lang')), subtitle: Text(choice == '' ? t('device') : names[li]), onTap: pickLang),
             ]))),
-        Appear(1, Card(child: Column(children: [for (final k in permKeys) permTile(k, s, call)]))),
+        Card(child: Column(children: [for (final k in permKeys) permTile(k, s, call)])),
+        Card(
+            child: ListTile(
+                leading: Icon(status == 'newv' ? Icons.system_update : Icons.verified_outlined),
+                title: Text('${t('update')} · $version'),
+                subtitle: Text(t(status)),
+                onTap: status == 'checking' ? null : update)),
         Appear(
             2,
             Card(
@@ -380,8 +478,8 @@ class _PageState extends Live<Page> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(t(widget.list ? 'sched' : 'settings'))),
-      body: s.isEmpty ? null : ListView(padding: const EdgeInsets.all(12), children: widget.list ? scheduled() : settings()));
+      appBar: AppBar(title: Text(t(widget.list ? 'shots' : 'settings'))),
+      body: s.isEmpty ? null : widget.list ? scheduled() : ListView(padding: const EdgeInsets.all(12), children: settings()));
 }
 
 class Splash extends StatefulWidget {
@@ -398,7 +496,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     super.initState();
     native('state').then((r) => choice = r?['lang'] ?? '');
     a.forward().then((_) {
-      if (mounted) Navigator.pushReplacement(context, fade(const Home()));
+      if (mounted) Navigator.pushReplacement(context, fade(const Shell()));
     });
   }
 
