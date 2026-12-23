@@ -28,7 +28,7 @@ class MainActivity : FlutterActivity() {
         "files" -> if (Build.VERSION.SDK_INT >= 30) open(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
           else requestPermissions(arrayOf("android.permission.WRITE_EXTERNAL_STORAGE"), 1)
         "overlay" -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-        "notify" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
+        "notify" -> startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         "battery" -> open(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
         "time" -> s.edit().putInt("t${call.argument<Int>("i")}", call.argument<Int>("m")!!).apply()
         "folder" -> s.edit().putString("folder", call.argument<String>("path")).apply()
@@ -42,14 +42,17 @@ class MainActivity : FlutterActivity() {
           if (s.getBoolean("on", false)) startForegroundService(Intent(this, WatchService::class.java))
         }
         "toggle" -> {
-          val on = !s.getBoolean("on", false) && files() && Settings.canDrawOverlays(this)
+          val on = !s.getBoolean("on", false) && files() && Settings.canDrawOverlays(this) &&
+            (Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0) &&
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
           s.edit().putBoolean("on", on).apply()
           val i = Intent(this, WatchService::class.java)
           if (on) startForegroundService(i) else stopService(i)
         }
       }
       val chosen = s.getString("folder", "")!!
-      val auto = if (chosen.isEmpty() && files()) folders().firstOrNull { it.contains("screenshot", true) } else null
+      val auto = if (chosen.isEmpty() && files()) contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf("_data"), "_data LIKE ?", arrayOf("%screenshot%"), "_id DESC")
+        ?.use { if (it.moveToFirst()) java.io.File(it.getString(0)).parent else null } else null
       result.success(mapOf(
         "folder" to chosen, "lang" to s.getString("lang", ""), "auto" to (auto ?: "Screenshots folder"),
         "list" to Store.pending(this).map { mapOf("at" to it.substringBefore("|").toLong(), "path" to it.substringAfter("|")) }.sortedBy { it["at"] as Long },
