@@ -53,7 +53,7 @@ class WatchService : Service() {
   private fun show(path: String) {
     if (!Settings.canDrawOverlays(this)) return
     fun done() { queue.removeFirstOrNull(); next() }
-    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg("#1C2A4D"); setPadding(dp(16), dp(14), dp(16), dp(16)) }
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg("#131C33"); setPadding(dp(16), dp(14), dp(16), dp(16)) }
     fun label(t: String, size: Float) = TextView(this).apply { text = t; textSize = size; setTextColor(Color.WHITE) }
     root.addView(LinearLayout(this).apply {
       gravity = Gravity.CENTER_VERTICAL
@@ -64,14 +64,14 @@ class WatchService : Service() {
     val row = LinearLayout(this)
     row.addView(ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER
       setImageBitmap(BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })) },
-      LinearLayout.LayoutParams(dp(80), dp(120)))
+      LinearLayout.LayoutParams(dp(72), dp(108)))
     val grid = GridLayout(this).apply { columnCount = 2 }
     val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(380))
     fun button(t: String, color: String, act: () -> Unit) = grid.addView(label(t, 14f).apply {
       gravity = Gravity.CENTER; background = bg(color); setOnClickListener { act(); done() }
-    }, GridLayout.LayoutParams().apply { this.width = (width - dp(144)) / 2; height = dp(48); setMargins(dp(4), dp(6), dp(4), dp(6)) })
-    for (i in 0..2) { val m = Store.time(this, i); button(Store.label(this, m), listOf("#E5484D", "#8E5CF7", "#0EA5A4")[i]) { Store.schedule(this, path, m) } }
-    button(Store.text(this, "keep", "Keep"), "#2F9E5B") { Store.keep(this, path) }
+    }, GridLayout.LayoutParams().apply { this.width = (width - dp(144)) / 2; height = dp(42); setMargins(dp(4), dp(6), dp(4), dp(6)) })
+    for (i in 0..2) { val m = Store.time(this, i); button(Store.label(this, m), "#22304F") { Store.schedule(this, path, m) } }
+    button(Store.text(this, "keep", "Keep"), "#3E63C4") { Store.keep(this, path) }
     row.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8); gravity = Gravity.CENTER_VERTICAL })
     root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     val lp = WindowManager.LayoutParams(width, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,

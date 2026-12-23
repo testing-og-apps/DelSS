@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 
 const codes = ['en', 'bn', 'hi', 'es', 'fr'];
 const names = ['English', 'বাংলা', 'हिन्दी', 'Español', 'Français'];
-const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.7');
+const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.8');
 const repo = String.fromEnvironment('REPO');
 const words = {
   'd_files': ['Find and delete screenshots', 'স্ক্রিনশট খুঁজে ডিলেট করতে', 'स्क्रीनशॉट खोजने और हटाने के लिए', 'Buscar y borrar capturas', 'Trouver et supprimer les captures'],
@@ -70,15 +70,24 @@ Future<Map?> sendLang() => native('lang', {'code': choice, 'text': {for (final k
 
 Route<T> fade<T>(Widget page) => MaterialPageRoute<T>(builder: (_) => page);
 
+const bgColor = Color(0xFF0B1224);
+const panel = Color(0xFF131C33);
+const panel2 = Color(0xFF1B2643);
+const line = Color(0xFF26324F);
+const accent = Color(0xFF7AA2FF);
+const muted = Color(0xFF93A0BF);
+
 void main() => runApp(MaterialApp(
     title: 'DelSS',
     debugShowCheckedModeBanner: false,
+    builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(.9)), child: child!),
     theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1C2A4D), brightness: Brightness.dark)
-            .copyWith(primary: const Color(0xFFADC2FF), surface: const Color(0xFF0F172E)),
-        cardTheme: const CardThemeData(color: Color(0xFF18233F), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(24)))),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0F172E), scrolledUnderElevation: 0),
-        navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xFF18233F))),
+        visualDensity: VisualDensity.compact,
+        scaffoldBackgroundColor: bgColor,
+        colorScheme: const ColorScheme.dark(primary: accent, onPrimary: bgColor, surface: bgColor, outline: line),
+        cardTheme: const CardThemeData(color: panel, elevation: 0, shape: RoundedRectangleBorder(side: BorderSide(color: line), borderRadius: BorderRadius.all(Radius.circular(16)))),
+        appBarTheme: const AppBarTheme(backgroundColor: bgColor, scrolledUnderElevation: 0, toolbarHeight: 52, titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+        dialogTheme: const DialogThemeData(backgroundColor: panel, shape: RoundedRectangleBorder(side: BorderSide(color: line), borderRadius: BorderRadius.all(Radius.circular(20))))),
     home: const Splash()));
 
 class Appear extends StatelessWidget {
@@ -142,11 +151,32 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) => Scaffold(
       body: KeyedSubtree(key: ValueKey(tab), child: tab == 0 ? Home(go) : Page(tab == 1, go)),
-      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: go, destinations: [
-        NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t('home')),
-        NavigationDestination(icon: const Icon(Icons.photo_library_outlined), selectedIcon: const Icon(Icons.photo_library), label: t('shots')),
-        NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: t('settings')),
-      ]));
+      bottomNavigationBar: SafeArea(
+          child: Container(
+              margin: const EdgeInsets.fromLTRB(36, 6, 36, 10),
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(color: panel, border: Border.all(color: line), borderRadius: BorderRadius.circular(40)),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                navItem(0, Icons.home_rounded, t('home')),
+                navItem(1, Icons.photo_library_rounded, t('shots')),
+                navItem(2, Icons.tune_rounded, t('settings')),
+              ]))));
+
+  Widget navItem(int i, IconData icon, String name) {
+    final on = tab == i;
+    final item = Press(
+        Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(color: on ? accent : Colors.transparent, borderRadius: BorderRadius.circular(30)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 21, color: on ? bgColor : muted),
+              if (on) const SizedBox(width: 6),
+              if (on) Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bgColor, fontWeight: FontWeight.w600))),
+            ])),
+        () => go(i));
+    return on ? Flexible(child: item) : item;
+  }
 }
 
 class Home extends StatefulWidget {
@@ -173,29 +203,27 @@ class _HomeState extends Live<Home> {
 
   Future<void> permissions() async {
     const icons = [Icons.folder, Icons.picture_in_picture, Icons.notifications, Icons.battery_charging_full];
-    const colors = [Color(0xFFFFB020), Color(0xFF8E5CF7), Color(0xFFE5484D), Color(0xFF2F9E5B)];
-    final turnOn = await showModalBottomSheet<bool>(
+    final turnOn = await showDialog<bool>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: const Color(0xFF18233F),
         builder: (c) => ValueListenableBuilder<Map>(
             valueListenable: live,
             builder: (c, v, _) {
               final done = permKeys.where((k) => v[k] == true).length;
-              return SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+              return Dialog(
+                  insetPadding: const EdgeInsets.all(20),
+                  child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(18),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('${t('perm')}  $done/4', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    Text('${t('perm')}  $done/4', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    LinearProgressIndicator(value: done / 4, minHeight: 8, borderRadius: BorderRadius.circular(8), color: const Color(0xFF2F9E5B)),
+                    LinearProgressIndicator(value: done / 4, minHeight: 5, borderRadius: BorderRadius.circular(8), color: accent),
                     const SizedBox(height: 14),
                     for (var i = 0; i < 4; i++)
                       Card(
-                          color: const Color(0xFF253458),
+                          color: panel2,
                           child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              leading: CircleAvatar(backgroundColor: colors[i], child: Icon(icons[i], color: Colors.white)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                              leading: Icon(icons[i], color: accent),
                               title: Text(t(permKeys[i])),
                               subtitle: Text(t('d_${permKeys[i]}'), style: const TextStyle(fontSize: 12)),
                               trailing: v[permKeys[i]] == true
@@ -203,7 +231,7 @@ class _HomeState extends Live<Home> {
                                   : FilledButton(onPressed: () => call(permKeys[i]), child: Text(t('allow'))))),
                     const SizedBox(height: 10),
                     FilledButton(onPressed: done == 4 ? () => Navigator.pop(c, true) : null, child: Text(t('next'))),
-                  ]));
+                  ])));
             }));
     if (turnOn == true && s['on'] != true) call('toggle');
   }
@@ -246,39 +274,34 @@ class _HomeState extends Live<Home> {
 
   Widget tile(int i, int m) {
     final parts = label(m).split(' ');
-    const colors = [Color(0xFFE5484D), Color(0xFF8E5CF7), Color(0xFF0EA5A4)];
     return Expanded(
         child: Press(
             Container(
-                height: 112,
+                height: 86,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(color: colors[i], borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: panel2, border: Border.all(color: line), borderRadius: BorderRadius.circular(14)),
                 child: Stack(children: [
-                  const Positioned(top: 10, right: 10, child: Icon(Icons.edit, size: 16)),
+                  const Positioned(top: 7, right: 7, child: Icon(Icons.edit_outlined, size: 14, color: accent)),
                   Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(parts[0], style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-                    Text(parts.sublist(1).join(' ')),
+                    Text(parts[0], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+                    Text(parts.sublist(1).join(' '), style: const TextStyle(fontSize: 12, color: muted)),
                   ])),
                 ])),
             () => edit(i)));
   }
 
-  Widget stat(String value, String name, IconData icon, List<Color> colors, [VoidCallback? tap]) => Press(
-      Container(
+  Widget stat(String value, String name, IconData icon, [VoidCallback? tap]) => Press(
+      Card(
           margin: const EdgeInsets.all(4),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(22)),
-          child: Row(children: [
-            CircleAvatar(backgroundColor: Colors.white24, child: Icon(icon, color: Colors.white)),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(child: Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white))),
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
-            ])),
-            if (tap != null) const Icon(Icons.chevron_right, color: Colors.white),
-          ])),
+          child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Icon(icon, size: 20, color: accent), const Spacer(), if (tap != null) const Icon(Icons.chevron_right, size: 18, color: muted)]),
+                const SizedBox(height: 10),
+                FittedBox(child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600))),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: muted)),
+              ]))),
       tap ?? () {});
 
   @override
@@ -289,33 +312,27 @@ class _HomeState extends Live<Home> {
     return Scaffold(
       appBar: AppBar(title: Row(children: [Image.asset('assets/mark.png', width: 28), const SizedBox(width: 6), const Text('DelSS')])),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        Container(
-            margin: const EdgeInsets.all(4),
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            decoration: BoxDecoration(
-                gradient: LinearGradient(colors: on ? const [Color(0xFF15803D), Color(0xFF0E7490)] : const [Color(0xFF3B4A75), Color(0xFF253458)]),
-                borderRadius: BorderRadius.circular(24)),
+        Card(
             child: SwitchListTile(
-                secondary: Icon(on ? Icons.visibility : Icons.visibility_off, size: 32, color: Colors.white),
-                title: Text(t('watch'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                subtitle: Text(on ? t('run') : t('needs')),
-                activeTrackColor: const Color(0xFF5CE08A),
+                secondary: Icon(on ? Icons.visibility : Icons.visibility_off, color: on ? accent : muted),
+                title: Text(t('watch'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(on ? t('run') : t('needs'), style: const TextStyle(fontSize: 12, color: muted)),
                 value: on,
                 onChanged: (_) => toggle())),
         Card(
             child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('after'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                  Text(t('times'), style: const TextStyle(color: Colors.white60)),
-                  const SizedBox(height: 14),
+                  Text(t('after'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(t('times'), style: const TextStyle(fontSize: 12, color: muted)),
+                  const SizedBox(height: 10),
                   Row(children: [for (var i = 0; i < 3; i++) tile(i, times[i])]),
                 ]))),
         Row(children: [
-          Expanded(child: stat('${s['waiting']}', t('sched'), Icons.schedule, const [Color(0xFFF59E0B), Color(0xFFEA580C)], () => widget.go(1))),
-          Expanded(child: stat('${s['deleted']}', t('deleted'), Icons.delete_sweep, const [Color(0xFFEC4899), Color(0xFFBE123C)])),
+          Expanded(child: stat('${s['waiting']}', t('sched'), Icons.schedule, () => widget.go(1))),
+          Expanded(child: stat('${s['deleted']}', t('deleted'), Icons.delete_outline)),
+          Expanded(child: stat((s['bytes'] / 1048576).toStringAsFixed(1), t('freed'), Icons.sd_storage_outlined)),
         ]),
-        stat('${(s['bytes'] / 1048576).toStringAsFixed(1)}', t('freed'), Icons.cleaning_services, const [Color(0xFF6366F1), Color(0xFF7C3AED)]),
       ]),
     );
   }
@@ -376,8 +393,7 @@ class _PageState extends Live<Page> {
   Future<void> update() async {
     if (status != 'newv') return check();
     final assets = release!['assets'] as List;
-    final abi = Platform.version.contains('android_arm64') ? 'arm64' : 'arm32';
-    final match = assets.where((x) => (x['name'] as String).contains(abi));
+    final match = assets.where((x) => (x['name'] as String).endsWith('.apk'));
     final url = match.isEmpty ? release!['html_url'] : match.first['browser_download_url'];
     final yes = await showDialog<bool>(
         context: context,
@@ -397,21 +413,42 @@ class _PageState extends Live<Page> {
     return '${t('in')}: ${label(m >= 1440 ? m ~/ 1440 * 1440 : m >= 60 ? m ~/ 60 * 60 : m == 0 ? 1 : m)}';
   }
 
-  Future<T?> choose<T>(String title, Map<T, String> options) => showDialog<T>(
+  Future<T?> choose<T>(String title, IconData icon, Map<T, String> options, T current) => showDialog<T>(
       context: context,
-      builder: (c) => Appear(0, SimpleDialog(title: Text(title), children: [
-            for (final e in options.entries) SimpleDialogOption(onPressed: () => Navigator.pop(c, e.key), child: Text(e.value)),
-          ])));
+      builder: (c) => Dialog(
+          insetPadding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 440),
+              child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [Icon(icon, color: accent), const SizedBox(width: 10), Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)))]),
+                    const SizedBox(height: 10),
+                    Flexible(
+                        child: ListView(shrinkWrap: true, children: [
+                      for (final e in options.entries)
+                        Press(
+                            Container(
+                                margin: const EdgeInsets.symmetric(vertical: 3),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(color: panel2, border: Border.all(color: e.key == current ? accent : line), borderRadius: BorderRadius.circular(12)),
+                                child: Row(children: [
+                                  Expanded(child: Text(e.value)),
+                                  Icon(e.key == current ? Icons.radio_button_checked : Icons.radio_button_off, size: 18, color: e.key == current ? accent : muted),
+                                ])),
+                            () => Navigator.pop(c, e.key)),
+                    ])),
+                  ])))));
 
   Future<void> pickFolder() async {
     final r = await native('folders');
     if (!mounted || r == null) return;
-    final path = await choose<String>(t('folder'), {'': t('auto'), for (final f in r['folders']) f as String: f.replaceFirst('/storage/emulated/0/', '')});
+    final path = await choose<String>(t('folder'), Icons.folder_outlined, {'': t('auto'), for (final f in r['folders']) f as String: f.replaceFirst('/storage/emulated/0/', '')}, s['folder']);
     if (path != null) call('folder', {'path': path});
   }
 
   Future<void> pickLang() async {
-    final code = await choose<String>(t('lang'), {'': t('device'), for (var i = 0; i < codes.length; i++) codes[i]: names[i]});
+    final code = await choose<String>(t('lang'), Icons.translate, {'': t('device'), for (var i = 0; i < codes.length; i++) codes[i]: names[i]}, choice);
     if (code == null) return;
     setState(() => choice = code);
     await sendLang();
@@ -467,7 +504,7 @@ class _PageState extends Live<Page> {
             2,
             Card(
                 child: Column(children: [
-              ListTile(leading: Image.asset('assets/zeroex.png', width: 48), title: const Text('Zeroex', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.5)), subtitle: Text(t('about'))),
+              ListTile(leading: Image.asset('assets/zeroex.png', width: 38), title: const Text('Zeroex', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.5)), subtitle: Text(t('about'))),
               link(Icons.language, 'web', 'https://zeroex-0x.github.io/'),
               link(Icons.favorite_border, 'support', 'https://zeroex-0x.github.io/support.html'),
               Padding(
@@ -476,7 +513,7 @@ class _PageState extends Live<Page> {
                     for (final e in {'telegram': 'https://t.me/zeroex_0x', 'facebook': 'https://www.facebook.com/zeroex.0X', 'github': 'https://github.com/Zeroex-0X'}.entries)
                       Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Press(CircleAvatar(radius: 28, backgroundColor: Colors.white10, child: Image.asset('assets/${e.key}.png', width: 26)), () => call('open', {'url': e.value}))),
+                          child: Press(CircleAvatar(radius: 22, backgroundColor: panel2, child: Image.asset('assets/${e.key}.png', width: 21)), () => call('open', {'url': e.value}))),
                   ])),
             ]))),
       ];
