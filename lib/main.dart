@@ -1,12 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show PlatformDispatcher;
+import 'dart:ui' show PlatformDispatcher, FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 const codes = ['en', 'bn', 'hi', 'es', 'fr'];
 const names = ['English', 'বাংলা', 'हिन्दी', 'Español', 'Français'];
-const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.8');
+const version = String.fromEnvironment('VERSION', defaultValue: 'v1.0.9');
 const repo = String.fromEnvironment('REPO');
 const words = {
   'd_files': ['Find and delete screenshots', 'স্ক্রিনশট খুঁজে ডিলেট করতে', 'स्क्रीनशॉट खोजने और हटाने के लिए', 'Buscar y borrar capturas', 'Trouver et supprimer les captures'],
@@ -295,7 +296,7 @@ class _HomeState extends Live<Home> {
       Card(
           margin: const EdgeInsets.all(4),
           child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Icon(icon, size: 20, color: accent), const Spacer(), if (tap != null) const Icon(Icons.chevron_right, size: 18, color: muted)]),
                 const SizedBox(height: 10),
@@ -311,27 +312,31 @@ class _HomeState extends Live<Home> {
     final on = s['on'] == true;
     return Scaffold(
       appBar: AppBar(title: Row(children: [Image.asset('assets/mark.png', width: 28), const SizedBox(width: 6), const Text('DelSS')])),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
         Card(
+            margin: const EdgeInsets.only(bottom: 14),
             child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 secondary: Icon(on ? Icons.visibility : Icons.visibility_off, color: on ? accent : muted),
                 title: Text(t('watch'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(on ? t('run') : t('needs'), style: const TextStyle(fontSize: 12, color: muted)),
                 value: on,
                 onChanged: (_) => toggle())),
         Card(
+            margin: const EdgeInsets.only(bottom: 10),
             child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('after'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(t('times'), style: const TextStyle(fontSize: 12, color: muted)),
-                  const SizedBox(height: 10),
+                  Text(t('after'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(t('times'), style: const TextStyle(fontSize: 13, color: muted)),
+                  const SizedBox(height: 16),
                   Row(children: [for (var i = 0; i < 3; i++) tile(i, times[i])]),
                 ]))),
         Row(children: [
           Expanded(child: stat('${s['waiting']}', t('sched'), Icons.schedule, () => widget.go(1))),
           Expanded(child: stat('${s['deleted']}', t('deleted'), Icons.delete_outline)),
-          Expanded(child: stat((s['bytes'] / 1048576).toStringAsFixed(1), t('freed'), Icons.sd_storage_outlined)),
+          Expanded(child: stat((s['bytes'] / 1048576).toStringAsFixed(2), t('freed'), Icons.sd_storage_outlined)),
         ]),
       ]),
     );
@@ -358,7 +363,11 @@ class _PageState extends Live<Page> {
   void initState() {
     super.initState();
     call('state');
-    if (!widget.list) check();
+    if (widget.list) {
+      timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    } else {
+      check();
+    }
   }
 
   String status = 'checking';
@@ -407,10 +416,34 @@ class _PageState extends Live<Page> {
     if (yes == true) call('open', {'url': url});
   }
 
+  Timer? timer;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> tick() async {
+    if (!mounted || s.isEmpty || busy) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if ((s['list'] as List).any((e) => e['at'] <= now)) {
+      busy = true;
+      await call('state');
+      busy = false;
+    } else {
+      setState(() {});
+    }
+  }
+
   String left(int at) {
-    final d = DateTime.fromMillisecondsSinceEpoch(at).difference(DateTime.now());
-    final m = d.isNegative ? 0 : d.inMinutes;
-    return '${t('in')}: ${label(m >= 1440 ? m ~/ 1440 * 1440 : m >= 60 ? m ~/ 60 * 60 : m == 0 ? 1 : m)}';
+    var sec = (at - DateTime.now().millisecondsSinceEpoch) ~/ 1000;
+    if (sec < 0) sec = 0;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final d = sec ~/ 86400;
+    final clock = '${two(sec % 86400 ~/ 3600)}:${two(sec % 3600 ~/ 60)}:${two(sec % 60)}';
+    return d > 0 ? '$d ${t('day')}  $clock' : clock;
   }
 
   Future<T?> choose<T>(String title, IconData icon, Map<T, String> options, T current) => showDialog<T>(
@@ -459,27 +492,32 @@ class _PageState extends Live<Page> {
   Widget scheduled() {
     final list = s['list'] as List;
     if (list.isEmpty) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.photo_library_outlined, size: 64, color: Colors.white38), const SizedBox(height: 8), Text(t('empty'))]));
-    return GridView.builder(
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .62, crossAxisSpacing: 8, mainAxisSpacing: 8),
+    return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         itemCount: list.length,
         itemBuilder: (_, i) {
           final e = list[i];
           return Card(
               key: ValueKey(e['path']),
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(
-                    child: GestureDetector(
-                        onTap: () => Navigator.push(context, fade(Viewer(e['path']))),
-                        child: Hero(tag: e['path'], child: Image.file(File(e['path']), fit: BoxFit.cover, cacheWidth: 360, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))))),
-                Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 0), child: Text(left(e['at']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  TextButton(onPressed: () => call('keep', {'path': e['path']}), child: Text(t('keep'))),
-                  IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => call('delete', {'path': e['path']})),
-                ]),
-              ]));
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(children: [
+                    Press(
+                        ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Hero(tag: e['path'], child: Image.file(File(e['path']), width: 58, height: 84, fit: BoxFit.cover, cacheWidth: 180, errorBuilder: (_, __, ___) => const SizedBox(width: 58, height: 84, child: Icon(Icons.broken_image))))),
+                        () => Navigator.push(context, fade(Viewer(e['path'])))),
+                    const SizedBox(width: 14),
+                    Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t('in'), style: const TextStyle(fontSize: 12, color: muted)),
+                      const SizedBox(height: 4),
+                      Text(left(e['at']), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+                    ])),
+                    TextButton(onPressed: () => call('keep', {'path': e['path']}), child: Text(t('keep'))),
+                    IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFF23847)), onPressed: () => call('delete', {'path': e['path']})),
+                  ])));
         });
   }
 
@@ -489,12 +527,21 @@ class _PageState extends Live<Page> {
         Appear(
             0,
             Card(
-                child: Column(children: [
+            margin: const EdgeInsets.only(bottom: 14),
+            clipBehavior: Clip.antiAlias,
+            
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [
               ListTile(leading: const Icon(Icons.folder), title: Text(t('folder')), subtitle: Text(s['folder'] == '' ? '${t('auto')}: ${(s['auto'] as String).replaceFirst('/storage/emulated/0/', '')}' : s['folder']), onTap: pickFolder),
               ListTile(leading: const Icon(Icons.translate), title: Text(t('lang')), subtitle: Text(choice == '' ? t('device') : names[li]), onTap: pickLang),
-            ]))),
-        Card(child: Column(children: [for (final k in permKeys) permTile(k, s, call)])),
+            ])))),
         Card(
+            margin: const EdgeInsets.only(bottom: 14),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [for (final k in permKeys) permTile(k, s, call)]))),
+        Card(
+            margin: const EdgeInsets.only(bottom: 14),
+            clipBehavior: Clip.antiAlias,
+            
             child: ListTile(
                 leading: Icon(status == 'newv' ? Icons.system_update : Icons.verified_outlined),
                 title: Text('${t('update')} · $version'),
@@ -503,7 +550,10 @@ class _PageState extends Live<Page> {
         Appear(
             2,
             Card(
-                child: Column(children: [
+            margin: const EdgeInsets.only(bottom: 14),
+            clipBehavior: Clip.antiAlias,
+            
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [
               ListTile(leading: Image.asset('assets/zeroex.png', width: 38), title: const Text('Zeroex', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.5)), subtitle: Text(t('about'))),
               link(Icons.language, 'web', 'https://zeroex-0x.github.io/'),
               link(Icons.favorite_border, 'support', 'https://zeroex-0x.github.io/support.html'),
@@ -515,13 +565,13 @@ class _PageState extends Live<Page> {
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Press(CircleAvatar(radius: 22, backgroundColor: panel2, child: Image.asset('assets/${e.key}.png', width: 21)), () => call('open', {'url': e.value}))),
                   ])),
-            ]))),
+            ])))),
       ];
 
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text(t(widget.list ? 'shots' : 'settings'))),
-      body: s.isEmpty ? null : widget.list ? scheduled() : ListView(padding: const EdgeInsets.all(12), children: settings()));
+      body: s.isEmpty ? null : widget.list ? scheduled() : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: settings()));
 }
 
 class Splash extends StatefulWidget {
